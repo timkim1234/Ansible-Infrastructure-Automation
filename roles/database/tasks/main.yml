@@ -1,0 +1,140 @@
+---
+# Database role - MySQL setup
+
+- name: Install MySQL server
+  apt:
+    name:
+      - mysql-server
+      - mysql-client
+      - python3-mysqldb
+      - python3-pymysql
+    state: present
+  tags: [database, mysql]
+
+- name: Ensure MySQL is started and enabled
+  service:
+    name: mysql
+    state: started
+    enabled: yes
+  tags: [database, mysql]
+
+- name: Configure MySQL server
+  template:
+    src: mysqld.cnf.j2
+    dest: /etc/mysql/mysql.conf.d/mysqld.cnf
+    mode: '0644'
+  notify: Restart mysql
+  tags: [database, mysql]
+
+- name: Set MySQL root password
+  mysql_user:
+    name: root
+    host: localhost
+    password: "{{ mysql_root_password }}"
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+    state: present
+  tags: [database, mysql, security]
+
+- name: Create MySQL credential file for root
+  template:
+    src: my.cnf.j2
+    dest: /root/.my.cnf
+    owner: root
+    group: root
+    mode: '0600'
+  tags: [database, mysql]
+
+- name: Remove anonymous MySQL users
+  mysql_user:
+    name: ''
+    host_all: yes
+    state: absent
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+  when: mysql_remove_anonymous_users
+  tags: [database, mysql, security]
+
+- name: Remove MySQL test database
+  mysql_db:
+    name: test
+    state: absent
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+  when: mysql_remove_test_database
+  tags: [database, mysql, security]
+
+- name: Create application databases
+  mysql_db:
+    name: "{{ item.name }}"
+    encoding: "{{ item.encoding | default('utf8mb4') }}"
+    collation: "{{ item.collation | default('utf8mb4_unicode_ci') }}"
+    state: present
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+  loop: "{{ mysql_databases }}"
+  tags: [database, mysql]
+
+- name: Create database users
+  mysql_user:
+    name: "{{ item.name }}"
+    host: "{{ item.host }}"
+    password: "{{ item.password }}"
+    priv: "{{ item.priv }}"
+    state: present
+    login_unix_socket: /var/run/mysqld/mysqld.sock
+  loop: "{{ mysql_users }}"
+  no_log: true
+  tags: [database, mysql]
+
+- name: Configure database firewall rules
+  ufw:
+    rule: "{{ item.rule }}"
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    from_ip: "{{ item.from | default('any') }}"
+    comment: "{{ item.comment | default(omit) }}"
+  loop: "{{ dbserver_ufw_rules }}"
+  tags: [database, firewall]
+
+- name: Create backup directory
+  file:
+    path: "{{ mysql_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+  when: mysql_backup_enabled
+  tags: [database, backup]
+
+- name: Deploy MySQL backup script
+  template:
+    src: mysql-backup.sh.j2
+    dest: /usr/local/bin/mysql-backup.sh
+    mode: '0755'
+  when: mysql_backup_enabled
+  tags: [database, backup]
+
+- name: Configure MySQL backup cron job
+  cron:
+    name: "MySQL backup"
+    hour: "{{ mysql_backup_hour }}"
+    minute: "{{ mysql_backup_minute }}"
+    job: "/usr/local/bin/mysql-backup.sh >> /var/log/mysql-backup.log 2>&1"
+    user: root
+  when: mysql_backup_enabled
+  tags: [database, backup]
+
+- name: Deploy backup rotation script
+  template:
+    src: mysql-backup-cleanup.sh.j2
+    dest: /usr/local/bin/mysql-backup-cleanup.sh
+    mode: '0755'
+  when: mysql_backup_enabled
+  tags: [database, backup]
+
+- name: Configure backup cleanup cron job
+  cron:
+    name: "MySQL backup cleanup"
+    hour: "3"
+    minute: "0"
+    job: "/usr/local/bin/mysql-backup-cleanup.sh >> /var/log/mysql-backup.log 2>&1"
+    user: root
+  when: mysql_backup_enabled
+  tags: [database, backup]

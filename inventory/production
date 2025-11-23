@@ -1,0 +1,25 @@
+# Production Environment Inventory
+# Update IP addresses/hostnames to match your production VMs
+
+[webservers]
+prod-web1 ansible_host=10.0.1.10
+prod-web2 ansible_host=10.0.1.11
+prod-web3 ansible_host=10.0.1.12
+
+[dbservers]
+prod-db1 ansible_host=10.0.2.10
+prod-db2 ansible_host=10.0.2.11  # Replica
+
+[loadbalancer]
+prod-lb1 ansible_host=10.0.0.10
+
+# Group of groups
+[production:children]
+webservers
+dbservers
+loadbalancer
+
+# Variables for all production hosts
+[production:vars]
+env=production
+ansible_python_interpreter=/usr/bin/python3

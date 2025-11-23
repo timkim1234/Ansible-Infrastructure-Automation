@@ -1,0 +1,50 @@
+---
+# Variables for dbservers group
+
+# MySQL Configuration
+mysql_version: "8.0"
+mysql_root_password: "{{ vault_mysql_root_password | default('ChangeMe123!') }}"
+mysql_bind_address: "0.0.0.0"
+mysql_port: 3306
+
+# MySQL Performance Tuning
+mysql_max_connections: 200
+mysql_innodb_buffer_pool_size: "1G"
+mysql_innodb_log_file_size: "256M"
+mysql_query_cache_size: "64M"
+mysql_tmp_table_size: "64M"
+mysql_max_heap_table_size: "64M"
+
+# Databases to create
+mysql_databases:
+  - name: myapp_db
+    encoding: utf8mb4
+    collation: utf8mb4_unicode_ci
+
+# Database users to create
+mysql_users:
+  - name: myapp_user
+    host: "%"
+    password: "{{ vault_db_password | default('AppPassword123!') }}"
+    priv: "myapp_db.*:ALL"
+  - name: backup_user
+    host: "localhost"
+    password: "{{ vault_backup_password | default('BackupPassword123!') }}"
+    priv: "*.*:SELECT,LOCK TABLES,SHOW VIEW,EVENT,TRIGGER"
+
+# Backup Configuration
+mysql_backup_enabled: true
+mysql_backup_dir: "/var/backups/mysql"
+mysql_backup_retention_days: 7
+mysql_backup_hour: 2
+mysql_backup_minute: 0
+
+# Firewall rules for database servers
+dbserver_ufw_rules:
+  - { port: 3306, proto: tcp, rule: allow, from: "192.168.56.0/24", comment: "MySQL from webservers" }
+
+# Security
+mysql_secure_installation: true
+mysql_remove_anonymous_users: true
+mysql_remove_test_database: true
+mysql_disallow_root_login_remotely: true

@@ -1,0 +1,5 @@
+# {{ ansible_managed }}
+[Time]
+NTP={% for server in ntp_servers %}{{ server }}{% if not loop.last %} {% endif %}{% endfor %}
+
+FallbackNTP=ntp.ubuntu.com

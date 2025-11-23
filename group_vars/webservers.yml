@@ -1,0 +1,57 @@
+---
+# Variables for webservers group
+
+# NGINX Configuration
+nginx_worker_processes: auto
+nginx_worker_connections: 1024
+nginx_keepalive_timeout: 65
+nginx_client_max_body_size: "64M"
+
+# PHP Configuration
+php_version: "8.2"
+php_packages:
+  - "php{{ php_version }}-fpm"
+  - "php{{ php_version }}-cli"
+  - "php{{ php_version }}-common"
+  - "php{{ php_version }}-mysql"
+  - "php{{ php_version }}-xml"
+  - "php{{ php_version }}-mbstring"
+  - "php{{ php_version }}-curl"
+  - "php{{ php_version }}-gd"
+  - "php{{ php_version }}-zip"
+  - "php{{ php_version }}-bcmath"
+  - "php{{ php_version }}-intl"
+  - "php{{ php_version }}-redis"
+
+php_memory_limit: "256M"
+php_upload_max_filesize: "64M"
+php_post_max_size: "64M"
+php_max_execution_time: 300
+php_max_input_vars: 5000
+
+# Application Configuration
+app_name: "myapp"
+app_root: "/var/www/{{ app_name }}"
+app_public: "{{ app_root }}/public"
+app_user: "www-data"
+app_group: "www-data"
+
+# Server names (update for your domain)
+server_name: "example.com"
+server_aliases:
+  - "www.example.com"
+
+# SSL Configuration (Let's Encrypt)
+ssl_enabled: false
+ssl_email: "admin@example.com"
+
+# Firewall rules for webservers
+webserver_ufw_rules:
+  - { port: 80, proto: tcp, rule: allow, comment: "HTTP" }
+  - { port: 443, proto: tcp, rule: allow, comment: "HTTPS" }
+
+# Database connection (populated from dbservers)
+db_host: "{{ hostvars[groups['dbservers'][0]]['ansible_host'] | default('localhost') }}"
+db_name: "{{ app_name }}_db"
+db_user: "{{ app_name }}_user"
+# db_password should be in vault file

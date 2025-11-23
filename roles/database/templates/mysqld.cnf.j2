@@ -1,0 +1,57 @@
+# {{ ansible_managed }}
+# MySQL Server Configuration
+
+[mysqld]
+pid-file        = /var/run/mysqld/mysqld.pid
+socket          = /var/run/mysqld/mysqld.sock
+datadir         = /var/lib/mysql
+log-error       = /var/log/mysql/error.log
+
+# Network
+bind-address    = {{ mysql_bind_address }}
+port            = {{ mysql_port }}
+
+# Connection limits
+max_connections = {{ mysql_max_connections }}
+max_connect_errors = 100000
+
+# Character set
+character-set-server = utf8mb4
+collation-server = utf8mb4_unicode_ci
+
+# InnoDB Settings
+innodb_buffer_pool_size = {{ mysql_innodb_buffer_pool_size }}
+innodb_log_file_size = {{ mysql_innodb_log_file_size }}
+innodb_flush_log_at_trx_commit = 1
+innodb_flush_method = O_DIRECT
+innodb_file_per_table = ON
+
+# Query Cache (deprecated in 8.0, kept for compatibility)
+# query_cache_size = {{ mysql_query_cache_size }}
+
+# Temp tables
+tmp_table_size = {{ mysql_tmp_table_size }}
+max_heap_table_size = {{ mysql_max_heap_table_size }}
+
+# Logging
+slow_query_log = 1
+slow_query_log_file = /var/log/mysql/mysql-slow.log
+long_query_time = 2
+log_queries_not_using_indexes = 1
+
+# Binary logging (for replication/point-in-time recovery)
+server-id = 1
+log_bin = /var/log/mysql/mysql-bin.log
+expire_logs_days = 7
+max_binlog_size = 100M
+binlog_format = ROW
+
+# Security
+local-infile = 0
+symbolic-links = 0
+
+[mysql]
+default-character-set = utf8mb4
+
+[client]
+default-character-set = utf8mb4

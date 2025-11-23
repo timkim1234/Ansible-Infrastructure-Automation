@@ -1,0 +1,25 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# MySQL Backup Cleanup Script
+
+set -e
+
+BACKUP_DIR="{{ mysql_backup_dir }}"
+RETENTION_DAYS={{ mysql_backup_retention_days }}
+
+echo "[$(date)] Starting backup cleanup..."
+echo "Removing backups older than $RETENTION_DAYS days from $BACKUP_DIR"
+
+# Find and delete old backup files
+DELETED=$(find "$BACKUP_DIR" -name "*.sql.gz" -type f -mtime +$RETENTION_DAYS -delete -print | wc -l)
+
+echo "[$(date)] Cleanup completed. Removed $DELETED old backup files."
+
+# Show remaining backups
+echo "Remaining backups:"
+ls -lht "$BACKUP_DIR"/*.sql.gz 2>/dev/null || echo "No backups found"
+
+# Show disk usage
+echo ""
+echo "Backup directory usage:"
+du -sh "$BACKUP_DIR"

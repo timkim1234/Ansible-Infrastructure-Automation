@@ -1,0 +1,17 @@
+---
+# Handlers for webserver role
+
+- name: Reload nginx
+  service:
+    name: nginx
+    state: reloaded
+
+- name: Restart nginx
+  service:
+    name: nginx
+    state: restarted
+
+- name: Restart php-fpm
+  service:
+    name: "php{{ php_version }}-fpm"
+    state: restarted

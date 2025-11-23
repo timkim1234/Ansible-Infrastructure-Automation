@@ -1,0 +1,40 @@
+---
+# Web servers playbook - deploy/update web servers only
+# Usage: ansible-playbook playbooks/webservers.yml
+
+- name: Apply common configuration to web servers
+  hosts: webservers
+  become: yes
+  roles:
+    - common
+  tags: [common]
+
+- name: Configure web servers
+  hosts: webservers
+  become: yes
+  roles:
+    - webserver
+  tags: [webserver]
+
+  post_tasks:
+    - name: Verify NGINX is running
+      service:
+        name: nginx
+        state: started
+      check_mode: yes
+      register: nginx_status
+
+    - name: Verify PHP-FPM is running
+      service:
+        name: "php{{ php_version }}-fpm"
+        state: started
+      check_mode: yes
+      register: php_status
+
+    - name: Display web server status
+      debug:
+        msg: |
+          Web Server: {{ inventory_hostname }}
+          NGINX: {{ 'Running' if nginx_status.changed == false else 'Not Running' }}
+          PHP-FPM: {{ 'Running' if php_status.changed == false else 'Not Running' }}
+          App URL: http://{{ ansible_host }}/

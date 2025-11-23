@@ -1,0 +1,136 @@
+---
+# Webserver role - NGINX + PHP-FPM setup
+
+- name: Add PHP repository
+  apt_repository:
+    repo: "ppa:ondrej/php"
+    state: present
+    update_cache: yes
+  tags: [webserver, php]
+
+- name: Install NGINX
+  apt:
+    name: nginx
+    state: present
+  tags: [webserver, nginx]
+
+- name: Install PHP packages
+  apt:
+    name: "{{ php_packages }}"
+    state: present
+  tags: [webserver, php]
+
+- name: Install Composer
+  get_url:
+    url: https://getcomposer.org/installer
+    dest: /tmp/composer-setup.php
+    mode: '0755'
+  tags: [webserver, php, composer]
+
+- name: Run Composer installer
+  command: php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer
+  args:
+    creates: /usr/local/bin/composer
+  tags: [webserver, php, composer]
+
+- name: Create application directory
+  file:
+    path: "{{ app_root }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+  tags: [webserver, app]
+
+- name: Configure NGINX main config
+  template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/nginx.conf
+    mode: '0644'
+  notify: Reload nginx
+  tags: [webserver, nginx]
+
+- name: Remove default NGINX site
+  file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+  tags: [webserver, nginx]
+
+- name: Configure NGINX virtual host
+  template:
+    src: vhost.conf.j2
+    dest: "/etc/nginx/sites-available/{{ app_name }}.conf"
+    mode: '0644'
+  notify: Reload nginx
+  tags: [webserver, nginx]
+
+- name: Enable NGINX virtual host
+  file:
+    src: "/etc/nginx/sites-available/{{ app_name }}.conf"
+    dest: "/etc/nginx/sites-enabled/{{ app_name }}.conf"
+    state: link
+  notify: Reload nginx
+  tags: [webserver, nginx]
+
+- name: Configure PHP-FPM pool
+  template:
+    src: php-fpm-pool.conf.j2
+    dest: "/etc/php/{{ php_version }}/fpm/pool.d/{{ app_name }}.conf"
+    mode: '0644'
+  notify: Restart php-fpm
+  tags: [webserver, php]
+
+- name: Configure PHP settings
+  template:
+    src: php.ini.j2
+    dest: "/etc/php/{{ php_version }}/fpm/conf.d/99-custom.ini"
+    mode: '0644'
+  notify: Restart php-fpm
+  tags: [webserver, php]
+
+- name: Configure webserver firewall rules
+  ufw:
+    rule: "{{ item.rule }}"
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    comment: "{{ item.comment | default(omit) }}"
+  loop: "{{ webserver_ufw_rules }}"
+  tags: [webserver, firewall]
+
+- name: Deploy application index page (placeholder)
+  template:
+    src: index.php.j2
+    dest: "{{ app_public }}/index.php"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0644'
+  tags: [webserver, app]
+
+- name: Create public directory
+  file:
+    path: "{{ app_public }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+  tags: [webserver, app]
+
+- name: Ensure NGINX is running
+  service:
+    name: nginx
+    state: started
+    enabled: yes
+  tags: [webserver, nginx]
+
+- name: Ensure PHP-FPM is running
+  service:
+    name: "php{{ php_version }}-fpm"
+    state: started
+    enabled: yes
+  tags: [webserver, php]
+
+- name: Validate NGINX configuration
+  command: nginx -t
+  changed_when: false
+  tags: [webserver, nginx]

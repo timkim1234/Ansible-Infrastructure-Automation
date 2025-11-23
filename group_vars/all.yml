@@ -1,0 +1,44 @@
+---
+# Variables applied to ALL hosts
+
+# System Configuration
+timezone: "Africa/Nairobi"
+ntp_servers:
+  - 0.ubuntu.pool.ntp.org
+  - 1.ubuntu.pool.ntp.org
+
+# SSH Configuration
+ssh_port: 22
+ssh_permit_root_login: "no"
+ssh_password_authentication: "no"
+
+# Firewall (UFW) base rules
+ufw_default_incoming: deny
+ufw_default_outgoing: allow
+ufw_rules:
+  - { port: "{{ ssh_port }}", proto: tcp, rule: allow, comment: "SSH" }
+
+# Common packages to install on all servers
+common_packages:
+  - vim
+  - htop
+  - curl
+  - wget
+  - git
+  - unzip
+  - net-tools
+  - software-properties-common
+  - apt-transport-https
+  - ca-certificates
+  - gnupg
+  - lsb-release
+  - fail2ban
+  - ufw
+
+# System users
+deploy_user: deploy
+deploy_group: deploy
+
+# Monitoring (optional)
+enable_monitoring: true
+node_exporter_version: "1.7.0"

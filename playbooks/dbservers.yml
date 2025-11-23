@@ -1,0 +1,44 @@
+---
+# Database servers playbook - deploy/update database servers only
+# Usage: ansible-playbook playbooks/dbservers.yml
+
+- name: Apply common configuration to database servers
+  hosts: dbservers
+  become: yes
+  roles:
+    - common
+  tags: [common]
+
+- name: Configure database servers
+  hosts: dbservers
+  become: yes
+  roles:
+    - database
+  tags: [database]
+
+  post_tasks:
+    - name: Verify MySQL is running
+      service:
+        name: mysql
+        state: started
+      check_mode: yes
+      register: mysql_status
+
+    - name: Check MySQL connectivity
+      command: mysqladmin ping
+      register: mysql_ping
+      changed_when: false
+      ignore_errors: yes
+
+    - name: Get database list
+      command: mysql -e "SHOW DATABASES;"
+      register: db_list
+      changed_when: false
+
+    - name: Display database server status
+      debug:
+        msg: |
+          Database Server: {{ inventory_hostname }}
+          MySQL: {{ 'Running' if mysql_status.changed == false else 'Not Running' }}
+          MySQL Ping: {{ 'OK' if mysql_ping.rc == 0 else 'Failed' }}
+          Databases: {{ db_list.stdout_lines | select('match', '^(?!Database|information_schema|performance_schema|sys)') | list | join(', ') }}

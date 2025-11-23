@@ -1,0 +1,7 @@
+---
+# Handlers for database role
+
+- name: Restart mysql
+  service:
+    name: mysql
+    state: restarted

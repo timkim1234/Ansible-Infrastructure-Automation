@@ -1,0 +1,121 @@
+---
+# Common role - applied to all servers
+# Tasks for base system configuration
+
+- name: Update apt cache
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+  tags: [packages, common]
+
+- name: Upgrade all packages
+  apt:
+    upgrade: dist
+    autoremove: yes
+  tags: [packages, common]
+  when: upgrade_packages | default(false)
+
+- name: Install common packages
+  apt:
+    name: "{{ common_packages }}"
+    state: present
+  tags: [packages, common]
+
+- name: Set timezone
+  timezone:
+    name: "{{ timezone }}"
+  tags: [common, timezone]
+
+- name: Configure NTP
+  template:
+    src: timesyncd.conf.j2
+    dest: /etc/systemd/timesyncd.conf
+    mode: '0644'
+  notify: Restart timesyncd
+  tags: [common, ntp]
+
+- name: Create deploy group
+  group:
+    name: "{{ deploy_group }}"
+    state: present
+  tags: [common, users]
+
+- name: Create deploy user
+  user:
+    name: "{{ deploy_user }}"
+    group: "{{ deploy_group }}"
+    groups: sudo
+    shell: /bin/bash
+    create_home: yes
+    state: present
+  tags: [common, users]
+
+- name: Add SSH key for deploy user
+  authorized_key:
+    user: "{{ deploy_user }}"
+    key: "{{ lookup('file', 'files/deploy_key.pub') }}"
+    state: present
+  when: deploy_ssh_key is defined
+  tags: [common, ssh]
+  ignore_errors: yes
+
+- name: Configure SSH daemon
+  template:
+    src: sshd_config.j2
+    dest: /etc/ssh/sshd_config
+    mode: '0600'
+    validate: 'sshd -t -f %s'
+  notify: Restart sshd
+  tags: [common, ssh, security]
+
+- name: Configure UFW defaults
+  ufw:
+    direction: "{{ item.direction }}"
+    policy: "{{ item.policy }}"
+  loop:
+    - { direction: 'incoming', policy: "{{ ufw_default_incoming }}" }
+    - { direction: 'outgoing', policy: "{{ ufw_default_outgoing }}" }
+  tags: [common, firewall]
+
+- name: Configure UFW rules
+  ufw:
+    rule: "{{ item.rule }}"
+    port: "{{ item.port }}"
+    proto: "{{ item.proto }}"
+    comment: "{{ item.comment | default(omit) }}"
+  loop: "{{ ufw_rules }}"
+  tags: [common, firewall]
+
+- name: Enable UFW
+  ufw:
+    state: enabled
+    logging: 'on'
+  tags: [common, firewall]
+
+- name: Configure fail2ban
+  template:
+    src: jail.local.j2
+    dest: /etc/fail2ban/jail.local
+    mode: '0644'
+  notify: Restart fail2ban
+  tags: [common, security]
+
+- name: Enable and start fail2ban
+  service:
+    name: fail2ban
+    state: started
+    enabled: yes
+  tags: [common, security]
+
+- name: Set up automatic security updates
+  apt:
+    name: unattended-upgrades
+    state: present
+  tags: [common, security]
+
+- name: Configure automatic security updates
+  template:
+    src: 20auto-upgrades.j2
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    mode: '0644'
+  tags: [common, security]
